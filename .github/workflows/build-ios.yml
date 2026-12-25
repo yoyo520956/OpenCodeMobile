@@ -10,9 +10,9 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  ISH_CACHE_VERSION: v1
+  ISH_CACHE_VERSION: v2
   ISH_REPO: https://github.com/OpenMinis/ish-arm64.git
-  ISH_BRANCH: feature-arm64
+  ISH_REF: 8a61cd5d3a6e226d6a56cfd556123b8658225f69
 
 jobs:
   build:
@@ -45,10 +45,16 @@ jobs:
       - name: Fetch iSH-ARM64
         run: |
           if [ ! -f deps/ish/meson.build ]; then
-            git clone --depth 1 -b "${ISH_BRANCH}" --recurse-submodules --shallow-submodules "${ISH_REPO}" deps/ish
+            mkdir -p deps/ish && cd deps/ish
+            git init -q
+            git remote add origin "${ISH_REPO}"
+            git fetch --depth 1 origin "${ISH_REF}"
+            git checkout -q FETCH_HEAD
+            git submodule update --init --recursive --depth 1
+            cd ../..
           fi
-          cd deps/ish && git submodule update --init --recursive --depth 1 && cd ../..
           ls deps/ish | head
+          grep -c "option('jit'" deps/ish/meson_options.txt
 
       - name: Build iSH static libraries
         env:
