@@ -1,0 +1,130 @@
+name: Build OpenCode Mobile IPA
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  ISH_CACHE_VERSION: v1
+  ISH_REPO: https://github.com/OpenMinis/ish-arm64.git
+  ISH_BRANCH: feature-arm64
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 180
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Cache iSH build
+        id: ish-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            deps/ish/build-ios
+            deps/ish/build-native
+            deps/libs
+            deps/include
+            deps/resources
+            deps/.cache
+          key: ish-${{ env.ISH_CACHE_VERSION }}-${{ runner.os }}-${{ hashFiles('deps/build_ish.sh', 'deps/prepare_alpine_rootfs.sh') }}
+
+      - name: Install build tools
+        run: |
+          brew install meson ninja xcodegen libarchive || true
+          meson --version || pip3 install meson
+          ninja --version
+          xcodegen --version
+
+      - name: Fetch iSH-ARM64
+        run: |
+          if [ ! -f deps/ish/meson.build ]; then
+            git clone --depth 1 -b "${ISH_BRANCH}" --recurse-submodules --shallow-submodules "${ISH_REPO}" deps/ish
+          fi
+          cd deps/ish && git submodule update --init --recursive --depth 1 && cd ../..
+          ls deps/ish | head
+
+      - name: Build iSH static libraries
+        env:
+          PKG_CONFIG_PATH: /opt/homebrew/opt/libarchive/lib/pkgconfig
+          LDFLAGS: -L/opt/homebrew/opt/libarchive/lib
+          CPPFLAGS: -I/opt/homebrew/opt/libarchive/include
+        run: |
+          if [ ! -f deps/libs/libish.a ] || [ ! -f deps/libs/libish_emu.a ] || [ ! -f deps/libs/libfakefs.a ]; then
+            bash deps/build_ish.sh release
+          else
+            echo "using cached iSH libs"
+          fi
+          ls -lh deps/libs
+          mkdir -p deps/include/tools
+          cp deps/ish/tools/ptraceomatic-config.h deps/include/tools/ 2>/dev/null || true
+
+      - name: Build fakefsify and Alpine rootfs
+        env:
+          PKG_CONFIG_PATH: /opt/homebrew/opt/libarchive/lib/pkgconfig
+          LDFLAGS: -L/opt/homebrew/opt/libarchive/lib
+          CPPFLAGS: -I/opt/homebrew/opt/libarchive/include
+        run: |
+          if [ ! -d deps/resources/alpine-rootfs/data ]; then
+            bash deps/prepare_alpine_rootfs.sh
+          else
+            echo "using cached rootfs"
+          fi
+          ls -lh deps/resources
+
+      - name: Stage rootfs resource
+        run: |
+          rm -rf Resources/rootfs
+          mkdir -p Resources/rootfs
+          unzip -q deps/resources/alpine-rootfs.zip -d Resources/rootfs
+          ls Resources/rootfs/alpine-rootfs | head
+          du -sh Resources/rootfs
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build app (unsigned)
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project OpenCodeMobile.xcodeproj \
+            -scheme OpenCodeMobile \
+            -sdk iphoneos \
+            -configuration Release \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build 2>&1 | tee build.log | tail -40
+
+      - name: Package IPA
+        run: |
+          APP=build/Build/Products/Release-iphoneos/OpenCode.app
+          ls -d build/Build/Products/Release-iphoneos/*.app
+          rm -rf Payload OpenCode.ipa
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -qry OpenCode.ipa Payload
+          ls -lh OpenCode.ipa
+          unzip -l OpenCode.ipa | head -20
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: OpenCode-IPA
+          path: OpenCode.ipa
+          if-no-files-found: error
+
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
+          if-no-files-found: ignore

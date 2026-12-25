@@ -1,0 +1,11 @@
+deps/ish/
+deps/.cache/
+deps/libs/
+deps/include/
+deps/resources/
+Resources/rootfs/
+build/
+build.log
+Payload/
+*.ipa
+.DS_Store
