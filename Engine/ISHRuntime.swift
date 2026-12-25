@@ -35,7 +35,7 @@ final class ISHRuntime: ObservableObject {
     @Published var consoleText: String = ""
     @Published var consoleRunning: Bool = false
 
-    private let kernel: OCMShellKernel = OCMShellKernel.shared
+    private let kernel: OCMShellKernel = OCMShellKernel.shared()
     private var consoleHandlerInstalled = false
 
     var rootfsURL: URL {
@@ -63,7 +63,7 @@ final class ISHRuntime: ObservableObject {
         let rc = await Task.detached(priority: .userInitiated) { () -> Int32 in
             // write resolv.conf based on the host's current DNS
             Self.writeResolvConf(rootfsData: root.appendingPathComponent("data"))
-            return OCMShellKernel.shared.boot(withRootfsPath: root.path)
+            return OCMShellKernel.shared().boot(withRootfsPath: root.path)
         }.value
         if rc != 0 {
             state = .failed("内核启动失败 (\(rc))")
