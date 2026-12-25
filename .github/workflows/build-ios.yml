@@ -37,10 +37,12 @@ jobs:
 
       - name: Install build tools
         run: |
-          brew install meson ninja xcodegen libarchive || true
+          brew install meson ninja xcodegen libarchive llvm || true
           meson --version || pip3 install meson
           ninja --version
           xcodegen --version
+          ls /opt/homebrew/opt/llvm/bin | head -20
+          echo "/opt/homebrew/opt/llvm/bin" >> $GITHUB_PATH
 
       - name: Fetch iSH-ARM64
         run: |
@@ -63,11 +65,22 @@ jobs:
           CPPFLAGS: -I/opt/homebrew/opt/libarchive/include
         run: |
           if [ ! -f deps/libs/libish.a ] || [ ! -f deps/libs/libish_emu.a ] || [ ! -f deps/libs/libfakefs.a ]; then
-            bash deps/build_ish.sh release
+            bash deps/build_ish.sh release || echo "build_ish.sh exited non-zero — retrying with keep-going"
+            if [ ! -f deps/libs/libish.a ]; then
+              ninja -C deps/ish/build-ios -k 0 libish.a libish_emu.a libfakefs.a || true
+              mkdir -p deps/libs
+              cp deps/ish/build-ios/libish.a deps/libs/ 2>/dev/null || true
+              cp deps/ish/build-ios/libish_emu.a deps/libs/ 2>/dev/null || true
+              cp deps/ish/build-ios/libfakefs.a deps/libs/ 2>/dev/null || true
+              bash deps/build_ish.sh release || true
+            fi
           else
             echo "using cached iSH libs"
           fi
           ls -lh deps/libs
+          test -f deps/libs/libish.a
+          test -f deps/libs/libish_emu.a
+          test -f deps/libs/libfakefs.a
           mkdir -p deps/include/tools
           cp deps/ish/tools/ptraceomatic-config.h deps/include/tools/ 2>/dev/null || true
 

@@ -42,7 +42,8 @@ final class AgentEngine: ObservableObject {
         store.save()
 
         runTask = Task { [weak self] in
-            await self?.runLoop(sessionID: sid, provider: provider)
+            guard let self else { return }
+            await self.runLoop(sessionID: sid, provider: provider)
         }
     }
 
