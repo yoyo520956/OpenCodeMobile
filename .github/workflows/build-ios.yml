@@ -37,12 +37,13 @@ jobs:
 
       - name: Install build tools
         run: |
-          brew install meson ninja xcodegen libarchive llvm || true
+          brew install meson ninja xcodegen libarchive lld || true
           meson --version || pip3 install meson
           ninja --version
           xcodegen --version
-          ls /opt/homebrew/opt/llvm/bin | head -20
-          echo "/opt/homebrew/opt/llvm/bin" >> $GITHUB_PATH
+          ls /opt/homebrew/opt/lld/bin
+          echo "/opt/homebrew/opt/lld/bin" >> $GITHUB_PATH
+          which ld.lld || true
 
       - name: Fetch iSH-ARM64
         run: |

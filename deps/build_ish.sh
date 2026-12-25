@@ -281,7 +281,11 @@ build_ish() {
 
     # Also build VDSO (arm64 guest VDSO is at vdso/arm64/libvdso.so.elf)
     log_info "Building VDSO..."
-    ninja -C "$BUILD_DIR" vdso/arm64/libvdso.so.elf || log_warning "VDSO build failed (may need LLVM)"
+    if command -v ld.lld >/dev/null 2>&1; then
+        ninja -C "$BUILD_DIR" vdso/arm64/libvdso.so.elf || log_warning "VDSO build failed (may need LLVM)"
+    else
+        log_warning "ld.lld not found — skipping VDSO (guest falls back to syscalls)"
+    fi
 
     cd "$SCRIPT_DIR"
     log_success "iSH libraries built successfully"
