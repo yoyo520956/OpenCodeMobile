@@ -5,6 +5,10 @@
 //  GPL-3.0. Adapted from OpenMinis' iSH integration and iSH upstream.
 //
 
+#ifndef ISH_INTERNAL
+#define ISH_INTERNAL 1
+#endif
+
 #import "OCMShellKernel.h"
 #import <pthread.h>
 #import <stdatomic.h>
