@@ -59,6 +59,7 @@ targets:
           - "$(SRCROOT)/deps/libs"
         GCC_PREPROCESSOR_DEFINITIONS:
           - "$(inherited)"
+          - "ISH_INTERNAL=1"
           - "ENGINE_ASBESTOS=1"
           - "GUEST_ARM64=1"
           - "LOG_HANDLER_NSLOG=1"
