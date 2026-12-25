@@ -99,23 +99,21 @@ struct TerminalView: View {
     static func stripANSI(_ s: String) -> String {
         var out = ""
         var it = s.unicodeScalars.makeIterator()
-        var pending: [Unicode.Scalar] = []
         while let c = it.next() {
             if c.value == 0x1B {
                 // skip CSI sequence
-                var next = it.next()
+                let next = it.next()
                 if let n = next, n == "[" {
                     while let ch = it.next() {
                         if (ch.value >= 0x40 && ch.value <= 0x7E) { break }
                     }
                 } else if let n = next {
-                    if n == "]" { // OSC: skip until BEL or ST
+                    if n == "]" { // OSC: skip until BEL
                         while let ch = it.next() {
                             if ch.value == 0x07 { break }
                         }
                     }
                 }
-                pending.removeAll()
                 continue
             }
             if c.value == 0x0D {

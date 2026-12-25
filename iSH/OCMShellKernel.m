@@ -15,6 +15,8 @@
 #include <unistd.h>
 #include <fcntl.h>
 #include <poll.h>
+#include <sys/stat.h>
+#include <sys/types.h>
 
 #include "ish/kernel/init.h"
 #include "ish/kernel/task.h"
